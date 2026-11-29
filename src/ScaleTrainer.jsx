@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { AppHeader, TabBar, ProgressBackup } from '@fretworks/design';
+import { AppHeader, TabBar, ProgressBackup, KeyPicker, SupportBanner, TextSizeSetting, DevTools, AboutCard } from '@fretworks/design';
 import {
   pc, midiAt, ckey, unkey, pretty, keyNames, SCALES, COMPARE_FOR, degOfScale, spellIn, spellOn, parallelOf,
   modeParent, spellMode, modeShapes, carryShape,
@@ -13,6 +13,8 @@ import {
 import { playMidis, strum } from './audio.js';
 import Fretboard, { DC, txtOn } from './Fretboard.jsx';
 import { SCALE_ID, TOOL_KEY, PREFIX, ACCENT as ACC } from './scale.js';
+// Build stamp (vite.config.js define), shown in Settings → About.
+const BUILD_ID = typeof __BUILD_ID__ !== 'undefined' ? __BUILD_ID__ : 'dev';
 
 // ════════════════════════════════════════════════════════════════════════
 //  Scale trainer — shared by Natural Minor, Harmonic Minor and Major Scale
@@ -806,10 +808,7 @@ function SettingsTab({ settings, onChange, onResetProgress }) {
   const resetBanner = () => { try { localStorage.removeItem(PREFIX + 'ios_hint'); } catch (e) {} setBanner('done'); setTimeout(() => setBanner('idle'), 1800); };
   return (
     <div style={{ padding: '14px 12px' }}>
-      <a href="https://ko-fi.com/syncopatedsyntax" target="_blank" rel="noopener noreferrer"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: '#FF5E5B', color: '#fff', borderRadius: 11, padding: '12px 20px', textDecoration: 'none', fontWeight: 800, fontSize: 14, boxShadow: '0 4px 14px #FF5E5B55', marginBottom: 14, touchAction: 'manipulation' }}>
-        <span style={{ fontSize: 18 }}>{'☕'}</span> Buy me a coffee
-      </a>
+      <SupportBanner />
       <div style={card}>
         <div style={hd}>Practice drills</div>
         {['shape', 'sig', 'mode'].map(fam => (
@@ -835,6 +834,7 @@ function SettingsTab({ settings, onChange, onResetProgress }) {
         </div>
         <div style={{ fontSize: 10.5, color: '#666', marginTop: 8, lineHeight: 1.6 }}>A new key every question is the point — a shape you only know in one place is a picture, not a shape. "Common" is {COMMON_TEXT}.</div>
       </div>
+      <TextSizeSetting accent={ACC} ink={ON_DARK} />
       <div style={card}>
         <div style={hd}>Progress</div>
         <ProgressBackup toolKey={TOOL_KEY} prefix={PREFIX} />
@@ -843,12 +843,13 @@ function SettingsTab({ settings, onChange, onResetProgress }) {
           {confirmReset ? 'Tap again to erase every drill result' : 'Reset practice progress'}
         </button>
       </div>
-      <div style={card}>
+      <DevTools>
         <div style={hd}>Install banner</div>
         <button onClick={resetBanner} style={{ background: 'transparent', border: '1px solid #2a2840', color: banner === 'done' ? ACC : '#ccc', borderRadius: 8, padding: '9px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', minHeight: 44, touchAction: 'manipulation' }}>
           {banner === 'done' ? '✓ Reset — banner will show again' : 'Reset install banner'}
         </button>
-      </div>
+      </DevTools>
+      <AboutCard buildId={BUILD_ID} accent={ACC} ink={ON_DARK} />
     </div>
   );
 }
@@ -969,20 +970,17 @@ export default function App() {
       </AppHeader>
       <TabBar toolKey={TOOL_KEY} tabs={TABS} active={tab} onChange={go} />
 
-      {!drilling && tab !== 'guide' && tab !== 'settings' && <div style={{ borderBottom: '1px solid #1a1928' }}>
+      {!drilling && tab !== 'guide' && tab !== 'settings' && <div className="fw-zoom" style={{ borderBottom: '1px solid #1a1928' }}>
         <div style={{ padding: '8px 10px', maxWidth: CW, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 7 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: '#fff' }}>{onMode ? modeTitle(root, modeK) : keyTitle(root)}</div>
             <div style={{ fontSize: 10.5, color: '#777' }}>{onMode ? 'notes of' : RELATIVE.label} <span style={{ color: '#aaa', fontWeight: 700 }}>{onMode ? parentTitleOf(root, modeK) : spellIn(SCALE_ID, root, RELATIVE.iv)}</span></div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12,1fr)', gap: 3 }}>
-            {KEYS.map((n, i) => <button key={i} onClick={() => setRoot(i)}
-              style={{ padding: '7px 0', borderRadius: 6, fontSize: 10.5, fontWeight: 800, cursor: 'pointer', minHeight: 34, border: `1px solid ${root === i ? ACC : '#2a2840'}`, background: root === i ? ACC : 'transparent', color: root === i ? ON_DARK : '#999', touchAction: 'manipulation' }}>{n}</button>)}
-          </div>
+          <KeyPicker keys={KEYS} value={root} onChange={setRoot} accent={ACC} ink={ON_DARK} />
         </div>
       </div>}
 
-      <div ref={scrollRef} style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'none' }}>
+      <div ref={scrollRef} className="fw-zoom" style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'none' }}>
         <div style={{ maxWidth: CW, margin: '0 auto', paddingBottom: 'max(80px,env(safe-area-inset-bottom))' }}>
           {tab === 'positions' && <PositionsTab root={root} labelMode={labelMode} view={pos.view} setView={v => setPos(p => ({ ...p, view: v }))}
             shapeId={pos.shape} onShapeId={id => setPos(p => ({ ...p, shape: id }))} tn={pos.tn} setTn={n => setPos(p => ({ ...p, tn: n }))}
