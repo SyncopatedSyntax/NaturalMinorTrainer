@@ -5,6 +5,7 @@ import {
   modeParent, spellMode, modeShapes, carryShape,
   mode, MODE_INFO, chordOf, chordName, chordSpell, grip, SHAPES_OF, MODE_IDS, shapeName, getShapes, fullNeck,
   compareIn, compareDegrees, DRILL_FAMILY, BLANK, MODE_DRILLS, SCALE_DRILLS, drillAppliesTo, drillSpec, modeQuestion,
+  locPentMode, modeCompareOptions, LOCPENT_CARD,
 } from './theory.js';
 import {
   todayStr, updateSRS, isLearned, ri, cardId, buildCards, shapeProgress, drillProgress, weakestDrills,
@@ -33,7 +34,7 @@ const COMMON_KEYS = MAJ ? [0, 7, 2, 9, 4, 5, 10] : [9, 4, 2, 11, 7, 0, 5];
 const COMMON_TEXT = MAJ ? 'C, G, D, A, E, F and B♭ major' : 'A, E, D, B, G, C and F minor';
 const RELATIVE = MAJ ? { label: 'relative minor', iv: 9 } : { label: 'relative major', iv: 3 };
 // "Only mixolydian" reads wrong; the modes keep their capital.
-const shortOf = id => ['mixo', 'lydian'].includes(id) ? SCALES[id].short : SCALES[id].short.toLowerCase();
+const shortOf = id => ['mixo', 'lydian', 'locpent'].includes(id) ? SCALES[id].short : SCALES[id].short.toLowerCase();
 const DRILL_SET = SCALE_DRILLS[SCALE_ID];
 const ON_DARK = '#0b0b16';
 // Card borders as longhands: overriding borderColor on a reused element with
@@ -53,7 +54,15 @@ const modeTitle = (root, k) => k ? `${KEYS[root]} ${mode(SCALE_ID, k).name.repla
 const parentTitleOf = (root, k) => `${spellMode(SCALE_ID, KEYS[root], root, k, pc(modeParent(SCALE_ID, root, k) - root))} ${S.title}`;
 const ROOT_MIDI = root => 48 + root;   // where "hear it" starts (C3..B3)
 const noteOfFor = root => m => spellIn(SCALE_ID, root, pc(m - root));
-const MORPHS = new Set(['nat2har', 'tomel', 'tomix', 'tolyd']);
+const MORPHS = new Set(['nat2har', 'tomel', 'tomix', 'tolyd', 'locpent']);
+// The Locrian pentatonic's mode in this app (Locrian, or Locrian ♮6 in
+// harmonic minor), and the two notes the pentatonic leaves out of it.
+const LOC_K = locPentMode(SCALE_ID);
+const LOC = {
+  name: MODE_INFO[SCALE_ID][LOC_K].short,
+  out: compareDegrees(SCALE_ID, 'locpent', LOC_K).only.map(i => pretty(mode(SCALE_ID, LOC_K).labels[mode(SCALE_ID, LOC_K).ivs.indexOf(i)])).join(' and '),
+};
+const isShapeCard = id => SHAPE_IDS.includes(id);
 const sortedPitches = cells => [...new Set(cells.map(c => midiAt(c.s, c.f)))].sort((a, b) => a - b);
 // One octave from the lowest root of the CURRENT labelling (the mode's root).
 const modeRootSpan = cells => {
@@ -122,8 +131,10 @@ function PositionsTab({ root, labelMode, view, setView, shapeId, onShapeId, tn, 
   // major or natural minor scale on the mode's OWN root, whichever matches
   // its 3rd (`parallelOf`). For modes, `cmp` holds 'parallel' rather than a
   // scale id, so the choice survives stepping from a minor mode to a major one.
+  // The Locrian mode also offers the Locrian pentatonic (modeCompareOptions).
   const par = modeK ? parallelOf(SCALE_ID, modeK) : null;
-  const cmpOptions = modeK === 0 ? COMPARE_FOR[SCALE_ID] : par ? ['parallel'] : [];
+  const cmpFor = k => k === 0 ? COMPARE_FOR[SCALE_ID] : modeCompareOptions(SCALE_ID, k);
+  const cmpOptions = cmpFor(modeK);
   const cmpOn = cmpOptions.includes(cmp);
   const target = cmp === 'parallel' ? par : cmp;
   const cmpRoot = root, cmpRootName = modeRoot;
@@ -143,7 +154,7 @@ function PositionsTab({ root, labelMode, view, setView, shapeId, onShapeId, tn, 
   // Keep comparing while stepping through the modes.
   const pickMode = k => {
     onMode(k);
-    if (k === 0 ? !COMPARE_FOR[SCALE_ID].includes(cmp) : (cmp !== 'parallel' || !parallelOf(SCALE_ID, k))) setCmp('off');
+    if (!cmpFor(k).includes(cmp)) setCmp('off');
   };
   const span = modeRootSpan(shape.cells);
 
@@ -168,7 +179,7 @@ function PositionsTab({ root, labelMode, view, setView, shapeId, onShapeId, tn, 
         <div style={{ fontSize: 9.5, color: '#777', textTransform: 'uppercase', letterSpacing: '.5px', margin: '2px 2px 5px' }}>Compare with</div>
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4, marginBottom: 8, WebkitOverflowScrolling: 'touch' }}>
           <button onClick={() => setCmp('off')} style={pill(!cmpOn)}>Off</button>
-          {cmpOptions.map(id => <button key={id} onClick={() => setCmp(id)} style={pill(cmp === id)}>{modeK ? `${modeRoot} ${SCALES[par].title}` : SCALES[id].short}</button>)}
+          {cmpOptions.map(id => <button key={id} onClick={() => setCmp(id)} style={pill(cmp === id)}>{id === 'parallel' ? `${modeRoot} ${SCALES[par].title}` : modeK ? `${modeRoot} ${SCALES[id].title}` : SCALES[id].short}</button>)}
         </div>
       </>}
 
@@ -213,7 +224,9 @@ function PositionsTab({ root, labelMode, view, setView, shapeId, onShapeId, tn, 
             <Row label={`Only ${shortOf(target)}`}>{diff.extra.length ? diff.extra.map(i => <Chip key={i} deg={degOfScale(target, i)} note={spellOn(cmpRootName, cmpRoot, target, i)} dashed />) : <span style={{ color: '#777' }}>nothing</span>}</Row>
           </div>
           <div style={{ fontSize: 11, color: '#888', lineHeight: 1.6, marginTop: 6 }}>
-            On the neck: ringed = only in {thisName}; dashed = only in {cmpRootName} {SCALES[target].title}{neck ? '' : modeK === 0 && cmp === OTHER && view === 'caged' ? `, where the ${SCALES[cmp].short.toLowerCase()} version of this shape puts ${cmp === 'harmonic' ? 'its 7s' : 'them'}` : ', at every fret this shape covers'}.
+            {target === 'locpent'
+              ? <>On the neck: ringed = only in {thisName}. Leave out the ringed notes and what is left is the {cmpRootName} Locrian pentatonic — the minor pentatonic with its 5 lowered, for m7♭5 chords.</>
+              : <>On the neck: ringed = only in {thisName}; dashed = only in {cmpRootName} {SCALES[target].title}{neck ? '' : modeK === 0 && cmp === OTHER && view === 'caged' ? `, where the ${SCALES[cmp].short.toLowerCase()} version of this shape puts ${cmp === 'harmonic' ? 'its 7s' : 'them'}` : ', at every fret this shape covers'}.</>}
           </div>
         </div>
       ) : (
@@ -336,10 +349,11 @@ const DRILL_META = {
   tolyd: { label: 'Into Lydian', short: '→ Lydian', ask: () => 'Turn it into Lydian: cross out every 4, add the ♯4s in these frets.' },
   mwhich: { label: 'Which mode?', short: 'Which mode', ask: () => 'Which mode fits this chord?' },
   mchord: { label: 'Which chord?', short: 'Which chord', ask: () => 'Which chord of the key does this mode go over?' },
+  locpent: { label: 'Locrian pentatonic', short: 'Loc pent', ask: () => `A ${LOC.name} shape is drawn. Cross out every ${LOC.out} — what is left is the Locrian pentatonic (R ♭3 4 ♭5 ♭7).` },
 };
 const FAMILY_NAME = { shape: 'The shape', sig: by({ natural: 'The changing notes', harmonic: 'The raised 7th', major: 'The 4 and the 7' }), mode: 'Modes' };
 const FC = { shape: ACC, mode: '#c7cbff' };
-const cardName = id => id[0] === 'M' ? `${Number(id.slice(1))}. ${MODE_INFO[SCALE_ID][Number(id.slice(1)) - 1].short}` : shapeName(id);
+const cardName = id => id === LOCPENT_CARD ? 'Locrian pentatonic' : id[0] === 'M' ? `${Number(id.slice(1))}. ${MODE_INFO[SCALE_ID][Number(id.slice(1)) - 1].short}` : shapeName(id);
 const nextShape = id => SHAPE_IDS[SHAPE_IDS.indexOf(id) + 1] || null;
 
 function PracticeTab({ root, labelMode, settings, srs, onGrade, focusId, onFocus, onSession }) {
@@ -490,11 +504,18 @@ function PracticeTab({ root, labelMode, settings, srs, onGrade, focusId, onFocus
       <div style={{ padding: '14px 12px' }}>
         {header}
         <div style={{ ...card, textAlign: 'center' }}>
-          <div style={{ fontSize: 18, fontWeight: 900, color: ACC }}>{keyTitle(it.root)}</div>
-          <div style={{ fontSize: 13.5, color: '#ddd', marginTop: 6, lineHeight: 1.5 }}>
-            <b>{shapeName(it.shape)}</b> — {meta.ask().charAt(0).toLowerCase() + meta.ask().slice(1)}
-          </div>
-          {morph && <div style={{ fontSize: 11, color: '#888', marginTop: 5 }}>a dot you tap is crossed out · an empty fret you tap is added</div>}
+          {it.drill === 'locpent' ? <>
+            <div style={{ fontSize: 18, fontWeight: 900, color: ACC }}>{modeTitle(spec.modeRoot, spec.k)}</div>
+            <div style={{ fontSize: 13.5, color: '#ddd', marginTop: 6, lineHeight: 1.5 }}>
+              <b>{shapeName(spec.sh.id)} of {keyTitle(it.root)}</b> — cross out every {LOC.out}. What is left is the {KEYS[spec.modeRoot]} Locrian pentatonic.
+            </div>
+          </> : <>
+            <div style={{ fontSize: 18, fontWeight: 900, color: ACC }}>{keyTitle(it.root)}</div>
+            <div style={{ fontSize: 13.5, color: '#ddd', marginTop: 6, lineHeight: 1.5 }}>
+              <b>{shapeName(it.shape)}</b> — {meta.ask().charAt(0).toLowerCase() + meta.ask().slice(1)}
+            </div>
+          </>}
+          {morph && <div style={{ fontSize: 11, color: '#888', marginTop: 5 }}>{it.drill === 'locpent' ? 'a dot you tap is crossed out' : 'a dot you tap is crossed out · an empty fret you tap is added'}</div>}
           {blank && <button onClick={() => playMidis([ROOT_MIDI(it.root)])}
             style={{ marginTop: 9, background: 'transparent', border: '1px solid #2a2840', color: '#aaa', borderRadius: 7, padding: '6px 12px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', minHeight: 36, touchAction: 'manipulation' }}>{'♪'} hear the root</button>}
         </div>
@@ -540,10 +561,11 @@ function PracticeTab({ root, labelMode, settings, srs, onGrade, focusId, onFocus
   }[plan.kind]();
   const nxt = nextShape(focusId);
   const modeDrillsOn = drills.some(d => MODE_DRILLS.has(d));
+  const locPentOn = drills.includes('locpent');
 
   const LadderRow = ({ l }) => {
-    const isMode = l.id[0] === 'M', isFocus = l.id === focusId;
-    const sub = isMode ? `over ${chordOf(SCALE_ID, Number(l.id.slice(1)) - 1).numeral}` : '';
+    const isMode = !isShapeCard(l.id), isFocus = l.id === focusId;
+    const sub = l.id === LOCPENT_CARD ? `over ${chordOf(SCALE_ID, LOC_K).numeral}` : isMode ? `over ${chordOf(SCALE_ID, Number(l.id.slice(1)) - 1).numeral}` : '';
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 8px', borderRadius: 9, marginBottom: 5, border: `1px solid ${isFocus ? ACC : '#1f1e2e'}`, background: isFocus ? ACC + '11' : 'transparent' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -640,10 +662,14 @@ function PracticeTab({ root, labelMode, settings, srs, onGrade, focusId, onFocus
 
       <div style={card}>
         <div style={hd}>The five shapes</div>
-        {ladder.filter(l => l.id[0] !== 'M').map(l => <LadderRow key={l.id} l={l} />)}
+        {ladder.filter(l => isShapeCard(l.id)).map(l => <LadderRow key={l.id} l={l} />)}
         {modeDrillsOn && <>
           <div style={{ ...hd, marginTop: 14 }}>The seven modes</div>
           {ladder.filter(l => l.id[0] === 'M').map(l => <LadderRow key={l.id} l={l} />)}
+        </>}
+        {locPentOn && <>
+          <div style={{ ...hd, marginTop: 14 }}>The Locrian pentatonic</div>
+          {ladder.filter(l => l.id === LOCPENT_CARD).map(l => <LadderRow key={l.id} l={l} />)}
         </>}
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 10, marginTop: 9, paddingTop: 9, borderTop: '1px solid #1a1928' }}>
           <span style={{ color: '#2ed573' }}>{'●'} solid</span><span style={{ color: '#74b9ff' }}>{'●'} started</span><span style={{ color: '#777' }}>{'○'} not yet</span>
@@ -745,7 +771,9 @@ A normal dot is in both. A ringed dot is only in ${S.name.toLowerCase()}. A dash
     natural: ' — except harmonic minor, which shows the harmonic chart of the same shape. Its 7s sit one fret below each root, so one can land just outside the natural shape.',
     harmonic: ' — except natural minor, which shows the natural chart of the same shape. Its ♭7s fall exactly where the harmonic charts grey them out.',
     major: '. Against Mixolydian the only change is the 7; against Lydian, only the 4. Against the major pentatonic nothing is dashed — the 4s and 7s are ringed, because the pentatonic leaves them out.',
-  })}` },
+  })}
+
+THE LOCRIAN PENTATONIC: pick ${LOC.name} and there is a second choice — the Locrian pentatonic, R ♭3 4 ♭5 ♭7. It is the minor pentatonic with its 5 lowered, and a go-to sound over m7♭5 chords (the ${chordOf(SCALE_ID, LOC_K).numeral} here). All five of its notes are already in ${LOC.name}, so nothing is dashed: the ${LOC.out} are ringed, and leaving them out leaves the pentatonic.` },
   { icon: '✋', title: 'The drills', body: `Every fretboard question is answered by tapping ALL the right notes, then Check — graded exactly. The counter shows how many there are to find, and every question is in its own key.
 
 THE SHAPE: Every root · Fill the gaps · Root to root (empty neck) · Build it (empty neck).
@@ -756,7 +784,7 @@ ${by({
     major: 'THE 4 AND THE 7: Spot the 4 and 7 · Into Mixolydian (cross out the 7s, add the ♭7s) · Into Lydian (cross out the 4s, add the ♯4s).',
   })}
 
-MODES: Which mode? (a chord is named) · Which chord? (a mode is named) — four choices each.
+MODES: Which mode? (a chord is named) · Which chord? (a mode is named) — four choices each. Locrian pentatonic: the ${LOC.name} mode of the key is drawn in one of its five shapes; cross out every ${LOC.out}, and the Locrian pentatonic is what is left. It has its own row at the foot of the Practice ladder.
 
 Turn any of them on or off in Settings.` },
   { icon: '🎯', title: 'Practice, focus and when a shape is solid', body: `Practice names ONE shape as your focus. Next up offers one thing to do: anything due, then drills you have never tried, then your weakest drill.
@@ -894,6 +922,14 @@ export default function App() {
   const [settings, setSettings] = useState(() => {
     const s = { sessionN: 12, keyMode: 'random', ...(jstore.get('settings', {}) || {}) };
     s.drills = (Array.isArray(s.drills) ? s.drills : DRILL_SET.on).filter(d => DRILL_SET.all.includes(d));
+    // A drill added since these settings were saved starts on, as it would
+    // for someone who never changed the list. `offered` remembers what the app
+    // had last time, so a drill switched off stays off. Settings saved before
+    // `offered` existed had everything but the Locrian pentatonic.
+    const offered = Array.isArray(s.offered) ? s.offered : DRILL_SET.all.filter(d => d !== 'locpent');
+    const added = DRILL_SET.on.filter(d => !offered.includes(d));
+    if (added.length) s.drills = DRILL_SET.all.filter(d => s.drills.includes(d) || added.includes(d));
+    s.offered = DRILL_SET.all;
     if (!s.drills.length) s.drills = DRILL_SET.on;
     return s;
   });

@@ -24,7 +24,7 @@ Trainer's design. Single dev + end user: Zak.
 ## Commands
 - `npm install`, `npm run dev` (natural 5188, harmonic 5189, major 5190),
   `npm run build`
-- `npm run verify` — **the correctness gate** (41,307 assertions; checks
+- `npm run verify` — **the correctness gate** (116,316 assertions; checks
   all three scales, so it is the same script in every repo). Must pass.
 
 ## Integration
@@ -191,6 +191,16 @@ own notes in the parent key and moves only the other scale's root;
 the mode root's name (`spellOn`), so C♯ Phrygian's parallel major would read
 E♯ and B♯, not F and C. verify.mjs types the expected target for every mode.
 
+**The Locrian pentatonic** (Zak, 2026-12) — R ♭3 4 ♭5 ♭7, the minor
+pentatonic with its 5 lowered, the go-to sound over m7♭5. It is in `SCALES`
+as `locpent` but never in `COMPARE_FOR`: it is offered only on the one mode it
+fits inside, found by `locPentMode()` (which mode holds all five notes) —
+Locrian in Major (mode 7) and Natural Minor (mode 2), **Locrian ♮6** in
+Harmonic Minor (mode 2). `modeCompareOptions(scale, k)` gives a mode's Compare
+choices: `'parallel'` as above, plus `'locpent'` there. It is a subset, so
+nothing is dashed: the two notes it leaves out are ringed (♭2 and ♭6; ♭2 and
+6 in Locrian ♮6), and the card says leaving them out leaves the pentatonic.
+
 **One exception:** natural ↔ harmonic inside one of the five shapes uses the
 **other chart at the same spot**. The span rule disagreed with Zak's harmonic
 charts in four of the five shapes. It marked 7s his charts do not use, and
@@ -200,8 +210,10 @@ extra" is exactly the other chart.
 
 ## Practice
 Cards are `shape|drill` for the five shapes (E/D/C/A/G in the minor apps,
-G/E/D/C/A in Major) and `M1..M7|drill` for the modes. The
-key is a per-rep variable, never part of the card id.
+G/E/D/C/A in Major), `M1..M7|drill` for the modes, and **`LP|locpent`**, the
+Locrian pentatonic's own card (`LOCPENT_CARD`; `drillAppliesTo` keeps every
+other drill off it and it off everything else). The key is a per-rep
+variable, never part of the card id.
 
 Drills (`SCALE_DRILLS` decides which app gets which, and which are on by
 default):
@@ -213,7 +225,18 @@ default):
     `tomix` (7 → ♭7), `tolyd` (4 → ♯4). All three are about the 4 and the
     7, which is what separates major from its neighbours.
 - **Modes:** `mwhich` (a chord is named → which mode), `mchord` (a mode is
-  named → which chord). Four choices.
+  named → which chord). Four choices. And `locpent`: the Locrian mode of the
+  key (B Locrian in C major, D Locrian in C minor, D Locrian ♮6 in C harmonic
+  minor) in one of the key's five shapes, picked by the seed — cross out the
+  two notes the Locrian pentatonic leaves out. Crossing out only; nothing is
+  added. It has its own row at the foot of the Practice ladder, is ready on
+  reps like a mode card, and counts with the modes in the forecast.
+
+A drill added to `SCALE_DRILLS.on` starts on for people who had customised
+their list too: settings remember `offered` (the drills the app had when they
+were saved), and any drill that is new since then is switched on once. A
+drill switched off stays off. Settings saved before `offered` existed are
+treated as having had everything but `locpent`.
 
 How the morph drills work:
 - **`nat2har`** draws the **natural** chart in both apps. You cross out every
@@ -249,7 +272,7 @@ Everything else is Altered Trainer's design, and its CLAUDE.md explains why:
 - The fret number for fret 0 is not drawn (the nut is).
 - The Compare row offers the app's neighbour list for mode 1, and the
   matching major or natural minor on the mode's root for the others (see
-  Comparison).
+  Comparison) — plus the Locrian pentatonic on the Locrian mode.
 
 ## Audio
 Copied from Blues/Altered. It covers the two-layer iOS silent-switch bypass,

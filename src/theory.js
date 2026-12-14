@@ -32,6 +32,9 @@ export const SCALES = {
   minpent:  { id: 'minpent',  family: 'minor', title: 'minor pentatonic', name: 'Minor pentatonic', short: 'Min pent', iv: [0, 3, 5, 7, 10], labels: ['R', 'b3', '4', '5', 'b7'] },
   major:    { id: 'major',    family: 'major', title: 'major',          name: 'Major scale',      short: 'Major',      iv: [0, 2, 4, 5, 7, 9, 11] },
   majpent:  { id: 'majpent',  family: 'major', title: 'major pentatonic', name: 'Major pentatonic', short: 'Maj pent', iv: [0, 2, 4, 7, 9], labels: ['R', '2', '3', '5', '6'] },
+  // The minor pentatonic with its 5 lowered, for m7♭5 chords. Offered on the
+  // one mode it fits inside (locPentMode), never as a neighbour of the scale.
+  locpent:  { id: 'locpent',  family: 'minor', title: 'Locrian pentatonic', name: 'Locrian pentatonic', short: 'Loc pent', iv: [0, 3, 5, 6, 10], labels: ['R', 'b3', '4', 'b5', 'b7'] },
   mixo:     { id: 'mixo',     family: 'major', title: 'Mixolydian',     name: 'Mixolydian',       short: 'Mixolydian', iv: [0, 2, 4, 5, 7, 9, 10] },
   lydian:   { id: 'lydian',   family: 'major', title: 'Lydian',         name: 'Lydian',           short: 'Lydian',     iv: [0, 2, 4, 6, 7, 9, 11] },
 };
@@ -403,6 +406,21 @@ export function parallelOf(scaleId, k) {
   const target = m.labels[2] === '3' ? 'major' : 'natural';
   return m.ivs.join() === SCALES[target].iv.join() ? null : target;
 }
+// The Locrian pentatonic (R ♭3 4 ♭5 ♭7) sits inside exactly one mode of each
+// scale here: Locrian (mode 7 of major, 2 of natural minor) and Locrian ♮6
+// (mode 2 of harmonic minor). Found by asking which mode holds all five notes,
+// so it cannot drift from the scales; verify.mjs pins the answer. -1 if none.
+export const locPentMode = scaleId => {
+  const k = [0, 1, 2, 3, 4, 5, 6].find(k => SCALES.locpent.iv.every(i => modeIvs(scaleId, k).includes(i)));
+  return k === undefined ? -1 : k;
+};
+// What "Compare with" offers for mode k > 0: the parallel scale (above), as
+// 'parallel' so the choice survives stepping between modes, and on the
+// Locrian mode the Locrian pentatonic too.
+export function modeCompareOptions(scaleId, k) {
+  if (!k) return [];
+  return [...(parallelOf(scaleId, k) ? ['parallel'] : []), ...(k === locPentMode(scaleId) ? ['locpent'] : [])];
+}
 // In intervals from the root being compared: the scale's own (k = 0) or mode
 // k's, against the other scale built on that same root.
 export function compareDegrees(scaleId, targetId, k = 0) {
@@ -415,21 +433,27 @@ export function compareDegrees(scaleId, targetId, k = 0) {
 // `M1..M7|drill`. Every fretboard drill is answered by selecting the
 // COMPLETE set and pressing Check (exact grading — Altered Trainer's lesson).
 export const MODE_IDS = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
-export const DRILLS = ['root', 'fill', 'octave', 'build', 'spot7', 'spot67', 'spot47', 'nat2har', 'tomel', 'tomix', 'tolyd', 'mwhich', 'mchord'];
+export const DRILLS = ['root', 'fill', 'octave', 'build', 'spot7', 'spot67', 'spot47', 'nat2har', 'tomel', 'tomix', 'tolyd', 'mwhich', 'mchord', 'locpent'];
 export const BLANK = new Set(['octave', 'build']);
 export const KEY_DRILLS = new Set(['octave', 'build']);
 export const MODE_DRILLS = new Set(['mwhich', 'mchord']);
-export const DRILL_FAMILY = { root: 'shape', fill: 'shape', octave: 'shape', build: 'shape', spot7: 'sig', spot67: 'sig', spot47: 'sig', nat2har: 'sig', tomel: 'sig', tomix: 'sig', tolyd: 'sig', mwhich: 'mode', mchord: 'mode' };
+export const DRILL_FAMILY = { root: 'shape', fill: 'shape', octave: 'shape', build: 'shape', spot7: 'sig', spot67: 'sig', spot47: 'sig', nat2har: 'sig', tomel: 'sig', tomix: 'sig', tolyd: 'sig', mwhich: 'mode', mchord: 'mode', locpent: 'mode' };
 // Which drills each trainer offers, and which are on by default.
 export const SCALE_DRILLS = {
-  natural:  { all: ['root', 'fill', 'octave', 'build', 'spot67', 'nat2har', 'tomel', 'mwhich', 'mchord'], on: ['root', 'fill', 'octave', 'build', 'spot67', 'nat2har', 'mwhich', 'mchord'] },
-  harmonic: { all: ['root', 'fill', 'octave', 'build', 'spot7', 'nat2har', 'tomel', 'mwhich', 'mchord'], on: ['root', 'fill', 'octave', 'build', 'spot7', 'nat2har', 'tomel', 'mwhich', 'mchord'] },
-  major:    { all: ['root', 'fill', 'octave', 'build', 'spot47', 'tomix', 'tolyd', 'mwhich', 'mchord'], on: ['root', 'fill', 'octave', 'build', 'spot47', 'tomix', 'tolyd', 'mwhich', 'mchord'] },
+  natural:  { all: ['root', 'fill', 'octave', 'build', 'spot67', 'nat2har', 'tomel', 'mwhich', 'mchord', 'locpent'], on: ['root', 'fill', 'octave', 'build', 'spot67', 'nat2har', 'mwhich', 'mchord', 'locpent'] },
+  harmonic: { all: ['root', 'fill', 'octave', 'build', 'spot7', 'nat2har', 'tomel', 'mwhich', 'mchord', 'locpent'], on: ['root', 'fill', 'octave', 'build', 'spot7', 'nat2har', 'tomel', 'mwhich', 'mchord', 'locpent'] },
+  major:    { all: ['root', 'fill', 'octave', 'build', 'spot47', 'tomix', 'tolyd', 'mwhich', 'mchord', 'locpent'], on: ['root', 'fill', 'octave', 'build', 'spot47', 'tomix', 'tolyd', 'mwhich', 'mchord', 'locpent'] },
 };
 // The morph drills that turn the shape into a neighbouring scale by the span
 // rule (cross out what is not in it, add what is, inside the shape's frets).
 const MORPH_TO = { tomel: 'melodic', tomix: 'mixo', tolyd: 'lydian' };
-export const drillAppliesTo = (drill, cardShape) => MODE_DRILLS.has(drill) ? cardShape[0] === 'M' : cardShape[0] !== 'M';
+// The Locrian pentatonic drill has a card of its own, 'LP' (not one of the
+// five shapes, not a mode question), so `LP|locpent` is its only card.
+export const LOCPENT_CARD = 'LP';
+export const drillAppliesTo = (drill, cardShape) =>
+  drill === 'locpent' ? cardShape === LOCPENT_CARD
+  : cardShape === LOCPENT_CARD ? false
+  : MODE_DRILLS.has(drill) ? cardShape[0] === 'M' : cardShape[0] !== 'M';
 
 export const WIN_W = 8;
 // The push is capped by the room the shape leaves: a harmonic shape can span
@@ -451,7 +475,20 @@ export function blanksFor(sh, n, seed) {
 //             cross out every ♭7 and place every 7. Each 7 sits one fret
 //             below a root (verify.mjs proves this of every chart), which is
 //             how to find them. The answer is the chart difference exactly.
+//   locpent — the Locrian mode of the key (B Locrian in C major, B Locrian
+//             in A minor, B Locrian ♮6 in A harmonic minor), in one of the
+//             key's five shapes, picked by the seed. Cross out every note the
+//             Locrian pentatonic leaves out (♭2 and ♭6; ♭2 and 6 in Locrian
+//             ♮6) and what is left is the pentatonic. Nothing is added: all
+//             five of its notes are already in the mode.
 export function drillSpec(scaleId, drill, key, shapeId, { off = 0, seed = 1 } = {}) {
+  if (drill === 'locpent') {
+    const k = locPentMode(scaleId), r = pc(key + SCALES[scaleId].iv[k]);
+    const list = modeShapes(scaleId, r, 'caged', k);
+    const sh = list[(seed >>> 0) % list.length];
+    const remove = keysOf(compareIn(sh, 'locpent', r).only);
+    return { sh, shown: sh.cells, win: { lo: sh.lo, hi: sh.hi }, ok: remove, remove, target: 'locpent', modeRoot: r, k };
+  }
   const sh = cagedShape(scaleId, key, shapeId);
   if (BLANK.has(drill)) {
     const win = blankWin(sh, off);

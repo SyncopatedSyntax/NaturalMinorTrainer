@@ -8,8 +8,9 @@
 //  differ by scale (the major ones are G E D C A), so everything that walks
 //  the deck takes the app's own list, `cardShapes(scaleId)`.
 // ════════════════════════════════════════════════════════════════════════
-import { DRILLS, KEY_DRILLS, SHAPES_OF, MODE_IDS, drillAppliesTo } from './theory.js';
-export const cardShapes = scaleId => [...SHAPES_OF[scaleId], ...MODE_IDS];
+import { DRILLS, KEY_DRILLS, SHAPES_OF, MODE_IDS, LOCPENT_CARD, locPentMode, drillAppliesTo } from './theory.js';
+// The five shapes, the seven modes, and the Locrian pentatonic's own card.
+export const cardShapes = scaleId => [...SHAPES_OF[scaleId], ...MODE_IDS, ...(locPentMode(scaleId) >= 0 ? [LOCPENT_CARD] : [])];
 
 // SM-2 copied verbatim from triads-trainer/src/TriadTrainer.jsx:32-46, which is
 // byte-identical to Diatonic's and Altered's. Do not re-derive it; a fix in one
@@ -124,7 +125,7 @@ export function forecastStacked(cards, srs, days = 7) {
     if (d <= 0) dueToday++;
     if (soonest === null || d < soonest) soonest = d;
     const b = buckets[Math.max(0, Math.min(days - 1, d))];
-    b.total++; b.byKind[c.shape[0] === 'M' ? 'mode' : 'shape']++;
+    b.total++; b.byKind[c.shape[0] === 'M' || c.shape === LOCPENT_CARD ? 'mode' : 'shape']++;
   }
   return { buckets, newCount, dueToday, soonest };
 }

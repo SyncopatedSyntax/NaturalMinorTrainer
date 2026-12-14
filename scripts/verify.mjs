@@ -34,6 +34,7 @@ const FORMULA = {
   harmonic: ['1', '2', 'b3', '4', '5', 'b6', '7'],
   melodic: ['1', '2', 'b3', '4', '5', '6', '7'],
   minpent: ['1', 'b3', '4', '5', 'b7'],
+  locpent: ['1', 'b3', '4', 'b5', 'b7'],          // the minor pentatonic with its 5 lowered
   major: ['1', '2', '3', '4', '5', '6', '7'],
   majpent: ['1', '2', '3', '5', '6'],
   mixo: ['1', '2', '3', '4', '5', '6', 'b7'],
@@ -439,6 +440,83 @@ check('mode questions: the right answer is always one of four different choices'
   eq(T.modeQuestion('harmonic', 'mwhich', 9, 'M5', 3).prompt.text, 'E7 (V7)', 'A harmonic minor, mode 5: over E7');
   eq(T.modeQuestion('major', 'mwhich', 0, 'M5', 3).prompt.text, 'G7 (V7)', 'C major, mode 5: over G7');
   eq(T.modeQuestion('major', 'mchord', 0, 'M2', 3).prompt.text, 'D Dorian', 'C major, mode 2: D Dorian');
+});
+
+console.log('\nLocrian pentatonic');
+// Which mode of each scale holds all five of R ♭3 4 ♭5 ♭7, and what the
+// pentatonic leaves out of it — worked out here from the formulas typed in
+// above, then the app's answers checked against it.
+const LOCPENT = { major: [6, 'Locrian', '1 8'], natural: [1, 'Locrian', '1 8'], harmonic: [1, 'Locrian', '1 9'] };
+check('the Locrian pentatonic: R ♭3 4 ♭5 ♭7, inside exactly one mode of each scale', () => {
+  eq(T.SCALES.locpent.iv, IV.locpent, 'intervals'); eq(T.SCALES.locpent.labels.join(' '), 'R b3 4 b5 b7', 'degree names');
+  for (const set of SC) {
+    const [want, name, out] = LOCPENT[set];
+    MODE_FORMULA[set].forEach(([f], k) => {
+      const ivs = f.split(' ').map(semis);
+      eq(IV.locpent.every(i => ivs.includes(i)), k === want, `${set} mode ${k + 1} (${f}) holds it?`);
+    });
+    eq(T.locPentMode(set), want, `${set}: the mode`);
+    ok(MODE_FORMULA[set][want][1] === name, `${set}: it is ${name}`);
+    const mine = MODE_FORMULA[set][want][0].split(' ').map(semis);
+    eq(mine.filter(i => !IV.locpent.includes(i)).join(' '), out, `${set}: what it leaves out`);
+    const d = T.compareDegrees(set, 'locpent', want);
+    eq(d.only.join(' '), out, `${set}: ringed`); eq(d.extra.length, 0, `${set}: nothing dashed`);
+    eq(d.shared.join(' '), IV.locpent.join(' '), `${set}: all five shared`);
+    for (let k = 1; k < 7; k++) {
+      const o = T.modeCompareOptions(set, k);
+      eq(o.includes('locpent'), k === want, `${set} mode ${k + 1}: offers it?`);
+      eq(o.includes('parallel'), !!PARALLEL[set][k], `${set} mode ${k + 1}: still offers its parallel scale`);
+    }
+    eq(T.modeCompareOptions(set, 0).length, 0, `${set}: mode 1 uses the neighbour list`);
+  }
+  eq(T.compareDegrees('harmonic', 'locpent', 1).only.map(i => T.mode('harmonic', 1).labels[T.mode('harmonic', 1).ivs.indexOf(i)]).join(' '), 'b2 6', 'Locrian ♮6 leaves out the ♭2 and the 6');
+  eq(T.compareDegrees('major', 'locpent', 6).only.map(i => T.mode('major', 6).labels[T.mode('major', 6).ivs.indexOf(i)]).join(' '), 'b2 b6', 'Locrian leaves out the ♭2 and ♭6');
+});
+check('Locrian pentatonic in every Locrian shape: ringed = the two notes left out, the rest = the pentatonic', () => {
+  for (const set of SC) for (const key of KEYS) {
+    const k = LOCPENT[set][0], root = mod(key + IV[set][k]);
+    for (const sh of T.modeShapes(set, root, 'caged', k)) {
+      const c = T.compareIn(sh, 'locpent', root);
+      setEq(keysOf(c.only), keysOf(sh.cells.filter(x => !pcs('locpent', root).has(mod(at(x.s, x.f))))), `${set} ${key} ${sh.id}: ringed`);
+      eq(c.extra.length, 0, 'nothing dashed');
+      const left = new Set(c.shared.map(x => mod(at(x.s, x.f) - root)));
+      eq([...left].sort((a, b) => a - b), IV.locpent, `${set} ${key} ${sh.id}: what is left holds all five notes`);
+    }
+  }
+});
+check('the Locrian pentatonic drill: cross out exactly the two notes, in the key’s Locrian, every shape and key', () => {
+  for (const set of SC) for (const key of KEYS) {
+    const [k, , out] = LOCPENT[set], root = mod(key + IV[set][k]), outs = out.split(' ').map(Number);
+    const seen = new Set();
+    for (let seed = 0; seed < 10; seed++) {
+      const sp = T.drillSpec(set, 'locpent', key, 'LP', { seed });
+      eq(sp.modeRoot, root, `${set} ${key}: the Locrian of the key`); eq(sp.k, k, 'its mode');
+      seen.add(sp.sh.id);
+      const notes = new Set(IV[set].map(i => mod(key + i)));
+      for (const x of sp.shown) ok(notes.has(mod(at(x.s, x.f))), `${set} ${key} ${sp.sh.id}: drawn notes are the key's`);
+      setEq([...sp.ok], keysOf(sp.shown.filter(x => outs.includes(mod(at(x.s, x.f) - root)))), `${set} ${key} ${sp.sh.id}: the answer`);
+      setEq([...sp.remove], [...sp.ok], 'crossing out only, nothing added');
+      ok(sp.ok.size > 0, 'something to cross out');
+      const left = new Set(sp.shown.filter(x => !sp.ok.has(`${x.s}_${x.f}`)).map(x => mod(at(x.s, x.f) - root)));
+      eq([...left].sort((a, b) => a - b), IV.locpent, `${set} ${key} ${sp.sh.id}: what is left is the pentatonic`);
+      for (const x of sp.shown) ok(x.f >= sp.win.lo && x.f <= sp.win.hi, 'on screen');
+      ok(sp.win.hi - sp.win.lo + 1 <= 8, 'fits the drill board');
+      eq(JSON.stringify([...T.drillSpec(set, 'locpent', key, 'LP', { seed }).ok]), JSON.stringify([...sp.ok]), 'fixed by the seed');
+    }
+    eq(seen.size, 5, `${set} ${key}: the seeds reach all five shapes`);
+  }
+});
+check('the Locrian pentatonic has one card of its own', () => {
+  for (const set of SC) {
+    ok(T.SCALE_DRILLS[set].on.includes('locpent'), `${set}: on by default`);
+    ok(R.cardShapes(set).includes('LP'), `${set}: LP is a card`);
+    const cards = R.buildCards([...T.SCALE_DRILLS[set].all], R.cardShapes(set));
+    eq(cards.filter(c => c.drill === 'locpent').map(c => c.id), ['LP|locpent'], `${set}: its only card`);
+    eq(cards.filter(c => c.shape === 'LP').map(c => c.id), ['LP|locpent'], `${set}: and nothing else on it`);
+  }
+  const good = { reps: 3, interval: 6, nextDue: '2099-01-01' };
+  eq(R.shapeProgress('LP', { 'LP|locpent': good }, ['root', 'build', 'mwhich', 'locpent']).ready, true, 'ready on reps, like a mode card');
+  eq(R.forecastStacked([{ id: 'LP|locpent', shape: 'LP', drill: 'locpent' }], { 'LP|locpent': good }).buckets[6].byKind.mode, 1, 'counted with the modes in the forecast');
 });
 
 console.log('\nSpaced repetition');
